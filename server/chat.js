@@ -3,6 +3,7 @@
 // Gemini вызывается обычным HTTP-запросом без SDK — так код одинаково работает на всех платформах
 // и укладывается в лимит процессорного времени Cloudflare.
 import { SYSTEM_PROMPT } from './prompt.js';
+import { applyCefr, cefrHint } from './cefr.js';
 
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -32,11 +33,12 @@ export const models = (env = process.env) => {
 
 // Один запрос к модели. Ошибка получает status (503, 429, 404…), как раньше у SDK
 async function callModel(model, contents, apiKey) {
+  const hint = cefrHint(contents.at(-1).parts[0].text);
   const res = await fetch(`${GEMINI_URL}/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }, ...(hint ? [{ text: hint }] : [])] },
       contents,
       generationConfig: { temperature: 0.4 },
     }),
@@ -116,7 +118,7 @@ export async function handleChat(messages, { deadlineMs = Infinity, env = proces
   }
   try {
     const { text, model } = await generate(contents, deadlineMs, env);
-    return { status: 200, body: { text, model } };
+    return { status: 200, body: { text: applyCefr(text), model } };
   } catch (err) {
     console.error(err.message);
     const reasons = err.reasons || [err];
