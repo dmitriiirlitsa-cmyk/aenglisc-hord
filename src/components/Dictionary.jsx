@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import SpeakButton from './SpeakButton.jsx';
 import { LevelBadge, Markdown } from './EntryCard.jsx';
+import { isStudied } from '../lib/srs.js';
 
 const LEVELS = ['Все', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
-export default function Dictionary({ words, onRemove }) {
+export default function Dictionary({ words, onRemove, onStudy }) {
   const [query, setQuery] = useState('');
   const [level, setLevel] = useState('Все');
   const [openWord, setOpenWord] = useState(null);
@@ -54,6 +55,7 @@ export default function Dictionary({ words, onRemove }) {
           <ul className="space-y-2">
             {filtered.map((w) => {
               const open = openWord === w.word;
+              const studied = isStudied(w);
               return (
                 <li key={w.word} className="overflow-hidden rounded-xl border border-line bg-surface">
                   <div
@@ -72,7 +74,21 @@ export default function Dictionary({ words, onRemove }) {
                         {w.translation}
                       </div>
                     </div>
-                    <span className="text-xs text-faint">
+                    <button
+                      type="button"
+                      aria-pressed={studied}
+                      title={studied ? 'Убрать из повторения' : 'Добавить в повторение'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onStudy(w.word, !studied);
+                      }}
+                      className={`shrink-0 rounded-lg px-2.5 py-1.5 text-sm font-medium ${
+                        studied ? 'bg-gold-soft text-gold' : 'bg-subtle text-muted hover:text-ink'
+                      }`}
+                    >
+                      {studied ? '✓ Учу' : 'Учить'}
+                    </button>
+                    <span className="hidden text-xs text-faint sm:inline">
                       {new Date(w.savedAt).toLocaleDateString('ru-RU')}
                     </span>
                     <span className="text-faint">{open ? '▲' : '▼'}</span>
@@ -80,14 +96,17 @@ export default function Dictionary({ words, onRemove }) {
                   {open && (
                     <div className="border-t border-line px-4 py-4">
                       <Markdown>{w.entry}</Markdown>
-                      <div className="mt-4 flex gap-2">
+                      <details className="mt-4">
+                        <summary className="w-fit cursor-pointer list-none px-3 py-1 text-muted" title="Ещё">
+                          ⋯
+                        </summary>
                         <button
                           onClick={() => onRemove(w.word)}
                           className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50"
                         >
-                          Удалить
+                          Удалить из словаря
                         </button>
-                      </div>
+                      </details>
                     </div>
                   )}
                 </li>
