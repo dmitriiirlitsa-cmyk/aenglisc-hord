@@ -80,6 +80,8 @@
 server/chat.js        общая логика Gemini: история, fallback моделей, повторы, проверки
 server/index.js       локальный сервер Express (+ лимит запросов по IP)
 server/prompt.js      системный промпт преподавателя
+server/cefr.js        сверка уровней слов со списками CEFR («≈» — слова в списках нет)
+server/cefr-data.js   уровни: CEFR-J Wordlist 1.5 (Yukio Tono, TUFS) и Octanove C1/C2 (CC BY-SA 4.0)
 netlify/functions/    функция /api/chat для Netlify
 worker/               Cloudflare Worker: /api/chat, вход в админку через GitHub
 wrangler.jsonc        настройки Cloudflare Workers
