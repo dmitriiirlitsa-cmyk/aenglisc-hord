@@ -32,11 +32,12 @@ export function speak(text, rate = 0.95) {
 
 // Достаёт английскую часть из строки вида «English sentence. — Перевод»
 export function englishPart(text) {
-  const cleaned = text
+  // «❌ неправильно → ✅ правильно»: озвучивается только правильный вариант
+  const cleaned = (/→\s*✅/u.test(text) ? text.split(/→\s*✅/u).at(-1) : text)
     .replace(/[❌✅⚠️]/gu, '')
     .replace(/\[[^\]]*\]/g, '')
     .replace(/\([^)]*\)/g, '')
-    .replace(/·\s*[ABC][12]/g, '')
+    .replace(/·\s*≈?\s*[ABC][12]/g, '')
     .trim();
   const first = cleaned.split(/\s[—–-]\s/)[0].trim();
   if (!/[a-z]/i.test(first) || /[а-яё]/i.test(first)) return null;
