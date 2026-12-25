@@ -4,21 +4,24 @@
 // и укладывается в лимит процессорного времени Cloudflare.
 import { SYSTEM_PROMPT } from './prompt.js';
 import { applyCefr, cefrHint } from './cefr.js';
+import { moreRequest, sensesHint } from './senses.js';
 
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 const MAX_HISTORY = 30; // последних сообщений, отправляемых в модель
+// мс на ответ одной модели: lite обычно отвечает за 3–6 секунд, большие думают до 40
+const modelTimeout = (model) => (model.includes('lite') ? 15_000 : 45_000);
 const MAX_MESSAGE_LENGTH = 4000;
 export const MAX_USER_INPUT = 50; // длина нового вопроса ученика; совпадает с MAX_INPUT в src/lib/limits.js
 
 // Цепочка моделей: при перегрузке или недоступности сервер сразу переходит к следующей.
-// Порядок — от лучшего соотношения качества и скорости к запасным (медленные lite — в конце).
+// Порядок — по скорости ответа на статью: первые две — 3–4 секунды, 3-flash-preview — около 10, 3.5-flash — до 30.
 const DEFAULT_MODELS = [
   'gemini-3.1-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-3-flash-preview',
-  'gemini-flash-latest',
   'gemini-3.5-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-3.5-flash',
+  'gemini-flash-latest',
   'gemini-flash-lite-latest',
 ];
 
@@ -32,16 +35,17 @@ export const models = (env = process.env) => {
 };
 
 // Один запрос к модели. Ошибка получает status (503, 429, 404…), как раньше у SDK
-async function callModel(model, contents, apiKey) {
-  const hint = cefrHint(contents.at(-1).parts[0].text);
+// hints — справки из словарей к последнему вопросу
+async function callModel(model, contents, hints, apiKey) {
   const res = await fetch(`${GEMINI_URL}/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }, ...(hint ? [{ text: hint }] : [])] },
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }, ...hints.map((text) => ({ text }))] },
       contents,
-      generationConfig: { temperature: 0.4 },
+      generationConfig: { temperature: 0.2 },
     }),
+    signal: AbortSignal.timeout(modelTimeout(model)), // зависшая модель не держит ученика: берём следующую
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -78,6 +82,9 @@ const isQuota = (err) => err?.status === 429; // исчерпан лимит б�
 async function generate(contents, deadlineMs, env) {
   const start = Date.now();
   const errors = [];
+  const question = contents.at(-1).parts[0].text;
+  const more = moreRequest(question, contents.slice(0, -1));
+  const hints = [cefrHint(more ? more.word : question), await sensesHint(question, more)].filter(Boolean);
   let queue = models(env);
   for (let pass = 1; pass <= 2 && queue.length; pass++) {
     if (pass === 2) await sleep(1500);
@@ -85,7 +92,7 @@ async function generate(contents, deadlineMs, env) {
     for (const model of queue) {
       if (errors.length && Date.now() - start > deadlineMs) break;
       try {
-        const text = await callModel(model, contents, env.GEMINI_API_KEY);
+        const text = await callModel(model, contents, hints, env.GEMINI_API_KEY);
         return { text, model };
       } catch (err) {
         errors.push(err);
