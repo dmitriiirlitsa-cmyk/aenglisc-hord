@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Chat from './components/Chat.jsx';
 import Dictionary from './components/Dictionary.jsx';
+import Review from './components/Review.jsx';
+import { buildQueue, isStudied } from './lib/srs.js';
 import { loadChat, loadWords, saveChat, saveWords } from './lib/storage.js';
 import NewChatButton from './components/NewChatButton.jsx';
 import Logo from './components/Logo.jsx';
@@ -15,6 +17,7 @@ import {
   MenuIcon,
   MonitorIcon,
   MoonIcon,
+  ShuffleIcon,
   SunIcon,
 } from './components/Icons.jsx';
 import { THEMES, applyTheme, loadTheme, watchSystemTheme } from './lib/theme.js';
@@ -50,10 +53,24 @@ export default function App() {
     setWords((prev) => prev.filter((w) => normalize(w.word) !== normalize(word)));
   }
 
+  function scheduleWord(word, srs) {
+    setWords((prev) => prev.map((w) => (w.word === word ? { ...w, srs } : w)));
+  }
+
+  // Прогресс (srs) при снятии с повторения сохраняется: слово можно вернуть и продолжить
+  function studyWord(word, study) {
+    setWords((prev) => prev.map((w) => (w.word === word ? { ...w, study } : w)));
+  }
+
+  const studied = words.filter(isStudied);
+  const { counts } = buildQueue(studied);
+  const dueCount = counts.fresh + counts.learning + counts.review;
+
   const sections = [
     { id: 'chat', label: 'Чат', Icon: ChatIcon },
     { id: 'dict', label: 'Мой словарь', Icon: BookIcon, badge: words.length || null },
-    { id: 'grammar', label: 'Грамматика', Icon: GrammarIcon, badge: grammarTopics.length || 'скоро' },
+    { id: 'review', label: 'Повторение', Icon: ShuffleIcon, badge: dueCount || null },
+    { id: 'grammar', label: 'Грамматика', Icon: GrammarIcon, badge: grammarTopics && (grammarTopics.length || 'скоро') },
   ];
 
   const themeSwitcher = (
@@ -131,7 +148,8 @@ export default function App() {
         {tab === 'chat' && (
           <Chat messages={messages} setMessages={setMessages} isSaved={isSaved} onSave={saveWord} />
         )}
-        {tab === 'dict' && <Dictionary words={words} onRemove={removeWord} />}
+        {tab === 'dict' && <Dictionary words={words} onRemove={removeWord} onStudy={studyWord} />}
+        {tab === 'review' && <Review words={studied} onSchedule={scheduleWord} onStop={(word) => studyWord(word, false)} />}
         {tab === 'grammar' && <Grammar />}
       </main>
     </div>
