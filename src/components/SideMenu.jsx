@@ -63,6 +63,27 @@ export default function SideMenu({ open, onClose, sections, current, onSelect, c
         <div className="border-t border-line p-4">
           <p className="mb-2 text-xs text-muted">Тема оформления</p>
           {children}
+          {/* Источник обязателен по условиям использования списков (CC BY-SA 4.0 и правила CEFR-J) */}
+          <p className="mt-4 text-xs leading-relaxed text-faint">
+            Уровни слов:{' '}
+            <a
+              href="https://github.com/openlanguageprofiles/olp-en-cefrj"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-ink"
+            >
+              CEFR-J Wordlist 1.5 (Yukio Tono, TUFS) и Octanove Vocabulary Profile
+            </a>
+            ,{' '}
+            <a
+              href="https://creativecommons.org/licenses/by-sa/4.0/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-ink"
+            >
+              CC BY-SA 4.0
+            </a>
+          </p>
         </div>
       </nav>
     </div>

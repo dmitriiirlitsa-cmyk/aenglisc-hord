@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import SpeakButton from './SpeakButton.jsx';
-import { LevelBadge, Markdown } from './EntryCard.jsx';
+import { DictionaryLinks, LevelBadge, Markdown } from './EntryCard.jsx';
 import { isStudied } from '../lib/srs.js';
 
 const LEVELS = ['Все', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -67,7 +67,7 @@ export default function Dictionary({ words, onRemove, onStudy }) {
                       <div className="flex flex-wrap items-baseline gap-2">
                         <span className="font-semibold text-ink">{w.word}</span>
                         <span className="font-mono text-xs text-muted">{w.ipa}</span>
-                        <LevelBadge level={w.level} />
+                        <LevelBadge level={w.level} approx={w.approx} />
                       </div>
                       <div className="truncate text-sm text-muted">
                         {w.pos && <em>{w.pos} </em>}
@@ -96,6 +96,7 @@ export default function Dictionary({ words, onRemove, onStudy }) {
                   {open && (
                     <div className="border-t border-line px-4 py-4">
                       <Markdown>{w.entry}</Markdown>
+                      <DictionaryLinks word={w.word} className="mt-4" />
                       <details className="mt-4">
                         <summary className="w-fit cursor-pointer list-none px-3 py-1 text-muted" title="Ещё">
                           ⋯

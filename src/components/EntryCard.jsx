@@ -14,13 +14,43 @@ const LEVEL_COLORS = {
   C2: 'bg-accent text-on-accent',
 };
 
-export function LevelBadge({ level }) {
+// approx — слова нет в списках CEFR (server/cefr.js), уровень оценила модель
+export function LevelBadge({ level, approx }) {
   if (!level) return null;
   const key = String(level).toUpperCase().slice(0, 2);
   return (
-    <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${LEVEL_COLORS[key] || 'bg-subtle text-muted'}`}>
+    <span
+      title={approx ? 'Примерный уровень: слова нет в списках CEFR' : undefined}
+      className={`rounded-md px-2 py-0.5 text-xs font-bold ${LEVEL_COLORS[key] || 'bg-subtle text-muted'}`}
+    >
+      {approx && '≈ '}
       {level}
     </span>
+  );
+}
+
+// Страницы слова в больших словарях: поиск сам переходит на нужную статью, работает и для выражений
+const DICTIONARIES = [
+  { name: 'Cambridge', url: 'https://dictionary.cambridge.org/search/direct/?datasetsearch=english&q=' },
+  { name: 'Oxford', url: 'https://www.oxfordlearnersdictionaries.com/search/english/?q=' },
+];
+
+export function DictionaryLinks({ word, className = '' }) {
+  return (
+    <p className={`flex flex-wrap gap-x-3 text-xs text-faint ${className}`}>
+      <span>Сверить «{word}»:</span>
+      {DICTIONARIES.map((d) => (
+        <a
+          key={d.name}
+          href={d.url + encodeURIComponent(word)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-muted underline decoration-line-strong underline-offset-4 hover:text-ink"
+        >
+          {d.name}
+        </a>
+      ))}
+    </p>
   );
 }
 
@@ -33,7 +63,9 @@ function textOf(children) {
 const markdownComponents = {
   // Пример с английским предложением получает кнопку озвучки
   li({ node, children, ...props }) {
-    const phrase = englishPart(textOf(children));
+    // У пункта с вложенным списком кнопки нет: она есть у каждого примера внутри
+    const nested = node?.children?.some((c) => c.tagName === 'ul' || c.tagName === 'ol');
+    const phrase = nested ? null : englishPart(textOf(children));
     return (
       <li {...props}>
         {children}
@@ -84,7 +116,7 @@ function WordRow({ meta, compact, saved, onSave }) {
         <div className="flex flex-wrap items-baseline gap-2">
           <span className={`font-bold text-ink ${compact ? 'text-lg' : 'text-xl'}`}>{meta.word}</span>
           <span className="font-mono text-sm text-muted">{meta.ipa}</span>
-          <LevelBadge level={meta.level} />
+          <LevelBadge level={meta.level} approx={meta.approx} />
         </div>
         <div className="text-sm text-muted">
           {meta.pos && <em>{meta.pos}</em>} {meta.translation && `— ${meta.translation}`}
@@ -127,6 +159,13 @@ export default function EntryCard({ metas = [], body, isSaved, onSave }) {
       <div className="px-5 py-4">
         <Markdown>{body}</Markdown>
       </div>
+      {metas.length > 0 && (
+        <footer className="space-y-1 border-t border-line px-5 py-3">
+          {metas.map((meta) => (
+            <DictionaryLinks key={meta.word} word={meta.word} />
+          ))}
+        </footer>
+      )}
     </article>
   );
 }

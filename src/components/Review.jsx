@@ -110,7 +110,7 @@ export default function Review({ words, onSchedule, onStop }) {
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       <SpeakButton text={card.word} size="lg" />
                       <span className="font-mono text-sm text-muted">{card.ipa}</span>
-                      <LevelBadge level={card.level} />
+                      <LevelBadge level={card.level} approx={card.approx} />
                     </div>
                   </div>
                   {shown && (
