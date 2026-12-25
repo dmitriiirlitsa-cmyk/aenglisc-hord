@@ -33,6 +33,8 @@ export function LevelBadge({ level, approx }) {
 const DICTIONARIES = [
   { name: 'Cambridge', url: 'https://dictionary.cambridge.org/search/direct/?datasetsearch=english&q=' },
   { name: 'Oxford', url: 'https://www.oxfordlearnersdictionaries.com/search/english/?q=' },
+  // По Викисловарю сервер сверяет полноту значений (server/senses.js), ссылка — и указание источника
+  { name: 'Wiktionary', url: 'https://en.wiktionary.org/w/index.php?title=Special:Search&go=Go&search=' },
 ];
 
 export function DictionaryLinks({ word, className = '' }) {
@@ -86,6 +88,21 @@ const markdownComponents = {
       >
         {children}
       </strong>
+    );
+  },
+  // Примеры курсивом (под значениями) — тоже; одиночные слова вроде «verb» не трогаем
+  em({ node, children, ...props }) {
+    const phrase = englishPart(textOf(children));
+    if (!phrase?.includes(' ')) return <em {...props}>{children}</em>;
+    return (
+      <em
+        {...props}
+        onClick={() => speak(phrase)}
+        title="Нажмите, чтобы озвучить"
+        className="cursor-pointer decoration-gold-line decoration-dotted underline-offset-4 hover:underline"
+      >
+        {children}
+      </em>
     );
   },
   table({ node, ...props }) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import EntryCard from './EntryCard.jsx';
 import { lastWord, parseEntry } from '../lib/meta.js';
 import { MAX_INPUT, fitPrompt } from '../lib/limits.js';
@@ -8,6 +8,7 @@ import Logo from './Logo.jsx';
 
 // Короткие запросы: подробности того, что делать по каждому, описаны в системном промпте
 const QUICK_ACTIONS = [
+  { label: '+ Ещё значения', prefix: 'Ещё значения: ' },
   { label: '+ Ещё примеры', prefix: 'Ещё примеры: ' },
   { label: 'Предлоги', prefix: 'Предлоги: ' },
   { label: 'Сравнить синонимы', prefix: 'Сравнить синонимы: ' },
@@ -17,7 +18,8 @@ export default function Chat({ messages, setMessages, isSaved, onSave }) {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const bottomRef = useRef(null);
+  const scrollRef = useRef(null); // прокручиваемая область
+  const tailRef = useRef(null); // последний вопрос и всё, что под ним
   const word = lastWord(messages);
   const [starters, setStarters] = useState(() => randomStarters(isSaved));
   const shuffleStarters = () => setStarters(randomStarters(isSaved));
@@ -27,9 +29,20 @@ export default function Chat({ messages, setMessages, isSaved, onSave }) {
     if (messages.length === 0) shuffleStarters();
   }, [messages.length === 0]);
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, loading]);
+  // При открытии чата — сразу к последнему вопросу
+  useLayoutEffect(() => {
+    tailRef.current?.scrollIntoView({ block: 'start' });
+  }, []);
+
+  // Отправленный вопрос встаёт наверх экрана, и ответ появляется под ним с самого начала.
+  // Когда ответ приходит, ничего не прокручиваем: ученик читает сверху вниз.
+  // Высота хвоста нужна, чтобы под коротким вопросом хватило места для прокрутки
+  useLayoutEffect(() => {
+    if (!loading || !tailRef.current) return;
+    tailRef.current.style.minHeight = `${scrollRef.current.clientHeight - 40}px`;
+    // Без плавности: в неактивной вкладке браузер останавливает её на полпути
+    tailRef.current.scrollIntoView({ block: 'start' });
+  }, [loading]);
 
   function send(text) {
     const trimmed = text.trim();
@@ -77,10 +90,25 @@ export default function Chat({ messages, setMessages, isSaved, onSave }) {
   }
 
   const lastIsAssistant = messages.at(-1)?.role === 'assistant';
+  const tailStart = Math.max(0, messages.findLastIndex((m) => m.role === 'user'));
+
+  const renderMessage = (m, i) =>
+    m.role === 'user' ? (
+      <UserMessage
+        key={i}
+        text={m.text}
+        failed={m.failed}
+        disabled={loading}
+        onResend={() => resend(i)}
+        onEdit={(text) => edit(i, text)}
+      />
+    ) : (
+      <AssistantMessage key={i} text={m.text} isSaved={isSaved} onSave={onSave} />
+    );
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-3xl space-y-4 px-4 py-6">
           {messages.length === 0 && (
             <div className="rounded-2xl border border-dashed border-line-strong bg-surface p-8 text-center">
@@ -111,36 +139,28 @@ export default function Chat({ messages, setMessages, isSaved, onSave }) {
             </div>
           )}
 
-          {messages.map((m, i) =>
-            m.role === 'user' ? (
-              <UserMessage
-                key={i}
-                text={m.text}
-                failed={m.failed}
-                disabled={loading}
-                onResend={() => resend(i)}
-                onEdit={(text) => edit(i, text)}
-              />
-            ) : (
-              <AssistantMessage key={i} text={m.text} isSaved={isSaved} onSave={onSave} />
-            )
-          )}
+          {messages.slice(0, tailStart).map(renderMessage)}
 
-          {loading && (
-            <div className="flex items-center gap-2 text-sm text-muted">
-              <span className="h-2 w-2 animate-bounce rounded-full bg-gold" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-gold [animation-delay:150ms]" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-gold [animation-delay:300ms]" />
-              <span className="ml-1">Думаю…</span>
+          {messages.length > 0 && (
+            <div ref={tailRef} className="scroll-mt-4 space-y-4">
+              {messages.slice(tailStart).map((m, i) => renderMessage(m, tailStart + i))}
+
+              {loading && (
+                <div className="flex items-center gap-2 text-sm text-muted">
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-gold" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-gold [animation-delay:150ms]" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-gold [animation-delay:300ms]" />
+                  <span className="ml-1">Думаю…</span>
+                </div>
+              )}
+
+              {error && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
+                  {error}
+                </div>
+              )}
             </div>
           )}
-
-          {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
-              {error}
-            </div>
-          )}
-          <div ref={bottomRef} />
         </div>
       </div>
 
