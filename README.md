@@ -72,7 +72,7 @@
 
 Ответ: `{ "text": "...", "model": "gemini-3.1-flash-lite" }`. История (до 30 последних сообщений) передаётся в Gemini как multi-turn `contents`, поэтому уточнения вроде «Compare with abandon» понимаются в контексте.
 
-Модели перебираются по цепочке (`server/chat.js`): `gemini-3.1-flash-lite` → `gemini-3.5-flash` → `gemini-3-flash-preview` → `gemini-flash-latest` → `gemini-3.5-flash-lite` → `gemini-flash-lite-latest`. При перегрузке (503), лимите (429) или недоступности модели сервер сразу берёт следующую; перегруженные пробуются второй раз после паузы. Всю цепочку можно заменить переменной `GEMINI_MODELS="модель1,модель2"`, а `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` ставят модели в её начало.
+Модели перебираются по цепочке (`server/chat.js`): `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite` → `gemini-3-flash-preview` → `gemini-3.5-flash` → `gemini-flash-latest` → `gemini-flash-lite-latest`. При перегрузке (503), лимите (429) или недоступности модели сервер сразу берёт следующую; перегруженные пробуются второй раз после паузы. Всю цепочку можно заменить переменной `GEMINI_MODELS="модель1,модель2"`, а `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` ставят модели в её начало.
 
 ## Структура
 
@@ -81,6 +81,7 @@ server/chat.js        общая логика Gemini: история, fallback �
 server/index.js       локальный сервер Express (+ лимит запросов по IP)
 server/prompt.js      системный промпт преподавателя
 server/cefr.js        сверка уровней слов со списками CEFR («≈» — слова в списках нет)
+server/senses.js      список значений из Викисловаря (CC BY-SA 4.0): модель сверяет с ним полноту статьи
 server/cefr-data.js   уровни: CEFR-J Wordlist 1.5 (Yukio Tono, TUFS) и Octanove C1/C2 (CC BY-SA 4.0)
 netlify/functions/    функция /api/chat для Netlify
 worker/               Cloudflare Worker: /api/chat, вход в админку через GitHub
